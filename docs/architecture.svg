@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="927" height="943" viewBox="0 0 927 943" role="img" aria-labelledby="title description">
+  <title id="title">Transferring KV caches between models · Architecture and data flow</title>
+  <desc id="description">Markov corpus → source model prefill. Markov corpus → target model prefill. source model prefill → strip RoPE, score layers, fit top-k ridge maps (caches). target model prefill → strip RoPE, score layers, fit top-k ridge maps (caches). prompt → source cache. source cache → apply linear maps, re-apply RoPE. apply linear maps, re-apply RoPE → target-format cache. target-format cache → target decodes without prefill. strip RoPE, score layers, fit top-k ridge maps → apply linear maps, re-apply RoPE (CacheTransferMap).</desc>
+  <style>
+    svg{--bg:#f8fafc;--outline:#c8d7e6;--surface:#fff;--ink:#102947;--soft:#38516c;--border:#a4b9cf;--inverted:#fff;--slate:#526e8a;--cluster:#eef3f9;--tile:#fff}
+    .blue{color:#255cbd}.green{color:#007569}.violet{color:#6747b3}.amber{color:#aa4d11}.red{color:#af3947}.ink{color:var(--ink)}.gray{color:var(--slate)}
+    .page{fill:var(--bg);stroke:var(--outline);stroke-width:1.8}.panel{fill:var(--cluster);stroke:var(--border);stroke-width:1.5;stroke-dasharray:6 5}
+    .node{fill:var(--surface);stroke:currentColor;stroke-opacity:.62;stroke-width:1.8}
+    text{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;text-anchor:middle;font-size:18px;font-weight:600;fill:var(--ink)}
+    .sub{font-size:17px;font-weight:400;fill:var(--soft)}.head{font-size:17px;fill:var(--soft)}.badge{font-size:16px;fill:currentColor}
+    .edge,.glyph{stroke:currentColor;stroke-width:2.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
+    .dash{stroke-dasharray:7 6}.edge-bg{stroke:var(--bg);stroke-width:6;fill:none}.arrow{fill:currentColor;stroke:currentColor;stroke-width:1;stroke-linejoin:round}
+    .well{fill:currentColor;fill-opacity:.10}.pill{fill:var(--tile);stroke:currentColor;stroke-opacity:.36;stroke-width:1.2}
+    .ink .node{fill:var(--ink);stroke:var(--ink)}.ink text{fill:var(--inverted)}.ink use{color:var(--inverted)}.ink .well{fill:var(--inverted);fill-opacity:.15}
+    @media(prefers-color-scheme:dark){
+      svg{--bg:#0e1928;--outline:#344862;--surface:#1a2b41;--ink:#e2efff;--soft:#c4d4e9;--border:#526b88;--inverted:#10213a;--slate:#a3bad2;--cluster:#132235;--tile:#14243a}
+      .blue{color:#94baff}.green{color:#64dfc6}.violet{color:#c4adff}.amber{color:#ffbc7f}.red{color:#ff9eac}
+    }
+  </style>
+  <defs>
+    <g id="i-check" class="glyph"><circle cx="24" cy="24" r="20"/><path d="m14 24 7 7 14-15"/></g>
+    <g id="i-chip" class="glyph"><rect x="9" y="9" width="30" height="30" rx="5"/><path d="M17 17h14v14H17ZM17 3v6m14-6v6m-14 30v6m14-6v6M3 17h6m-6 14h6m30-14h6m-6 14h6"/></g>
+    <g id="i-db" class="glyph"><ellipse cx="24" cy="10" rx="17" ry="6"/><path d="M7 10v28c0 8 34 8 34 0V10M7 24c0 8 34 8 34 0"/></g>
+    <g id="i-doc" class="glyph"><path d="M10 4h19l9 9v31H10zM28 4v11h10M16 22h15M16 29h15M16 36h9"/></g>
+    <g id="i-rank" class="glyph"><path d="M6 9h36M6 24h26M6 39h15" stroke-width="6"/></g>
+    <g id="i-stack" class="glyph"><path d="M3 14 24 4l21 10-21 10ZM3 24l21 10 21-10M3 34l21 10 21-10"/></g>
+  </defs>
+  <rect x="1" y="1" width="925" height="941" rx="22" class="page"/>
+  <g transform="translate(26 26)">
+    <rect class="panel" x="8" y="8" width="561" height="472" rx="17"/>
+    <rect class="panel" x="577" y="170" width="290" height="713" rx="17"/>
+    <g class="gray"><path d="M260.61,138.15 C240.11,162.1 212.2,194.69 189.81,220.84" class="edge-bg"/><path d="M260.61,138.15 C240.11,162.1 212.2,194.69 189.81,220.84" class="edge"/><polygon class="arrow" points="192.58,223.14 183.14,228.62 187.11,218.45"/></g>
+    <g class="gray"><path d="M317.39,138.15 C337.89,162.1 365.8,194.69 388.19,220.84" class="edge-bg"/><path d="M317.39,138.15 C337.89,162.1 365.8,194.69 388.19,220.84" class="edge"/><polygon class="arrow" points="390.89,218.45 394.86,228.62 385.42,223.14"/></g>
+    <g class="gray"><path d="M207.55,300.41 C244.46,322.62 293.37,352.04 333.63,376.26" class="edge-bg"/><path d="M207.55,300.41 C244.46,322.62 293.37,352.04 333.63,376.26" class="edge"/><polygon class="arrow" points="335.48,373.16 342.45,381.56 331.77,379.34"/></g>
+    <g class="gray"><path d="M422.09,300.41 C419.73,320.61 416.68,346.77 414.01,369.56" class="edge-bg"/><path d="M422.09,300.41 C419.73,320.61 416.68,346.77 414.01,369.56" class="edge"/><polygon class="arrow" points="417.61,369.87 412.83,379.68 410.44,369.03"/></g>
+    <g class="gray"><path d="M718,300.41 C718,321.8 718,349.88 718,373.57" class="edge-bg"/><path d="M718,300.41 C718,321.8 718,349.88 718,373.57" class="edge"/><polygon class="arrow" points="721.61,373.41 718,383.71 714.4,373.41"/></g>
+    <g class="gray"><path d="M718,456.37 C718,478.9 718,509.07 718,534.64" class="edge-bg"/><path d="M718,456.37 C718,478.9 718,509.07 718,534.64" class="edge"/><polygon class="arrow" points="721.61,534.44 718,544.74 714.4,534.44"/></g>
+    <g class="gray"><path d="M719.28,625.34 C719.63,635.55 720.01,646.75 720.37,657.44" class="edge-bg"/><path d="M719.28,625.34 C719.63,635.55 720.01,646.75 720.37,657.44" class="edge"/><polygon class="arrow" points="723.97,657.22 720.72,667.64 716.77,657.47"/></g>
+    <g class="gray"><path d="M722,740.21 C722,750.27 722,761.55 722,772.51" class="edge-bg"/><path d="M722,740.21 C722,750.27 722,761.55 722,772.51" class="edge"/><polygon class="arrow" points="725.61,772.35 722,782.65 718.4,772.35"/></g>
+    <g class="violet"><path d="M447.55,460.34 C472.07,481.9 505.08,508.19 538,526 553.58,534.43 570.57,541.96 587.67,548.61" class="edge-bg"/><path d="M447.55,460.34 C472.07,481.9 505.08,508.19 538,526 553.58,534.43 570.57,541.96 587.67,548.61" class="edge dash"/><polygon class="arrow" points="588.69,545.14 597.07,552.14 586.16,551.89"/></g>
+    <rect fill="var(--cluster)" x="209" y="12" width="159" height="34" rx="8"/><text x="288.5" y="34.6" class="head">Fit once, offline</text>
+    <rect fill="var(--cluster)" x="659" y="174" width="126" height="34" rx="8"/><text x="722" y="196.6" class="head">Per request</text>
+    <g class="ink"><rect class="node" x="186" y="70" width="206" height="68" rx="14"/><circle class="well" cx="217" cy="104" r="20"/><use xlink:href="#i-doc" transform="translate(203.8,90.8) scale(.55)"/><text x="310" y="110" class="main">Markov corpus</text></g>
+    <g class="violet"><rect class="node" x="27.5" y="232" width="249" height="68" rx="14"/><circle class="well" cx="58.5" cy="266" r="20"/><use xlink:href="#i-chip" transform="translate(45.3,252.8) scale(.55)"/><text x="173" y="272" class="main">source model prefill</text></g>
+    <g class="violet"><rect class="node" x="303.5" y="232" width="245" height="68" rx="14"/><circle class="well" cx="334.5" cy="266" r="20"/><use xlink:href="#i-chip" transform="translate(321.3,252.8) scale(.55)"/><text x="447" y="272" class="main">target model prefill</text></g>
+    <g class="green"><rect class="node" x="267.5" y="384" width="281" height="76" rx="14"/><circle class="well" cx="298.5" cy="422" r="20"/><use xlink:href="#i-rank" transform="translate(285.3,408.8) scale(.55)"/><text x="429" y="416.5" class="main">strip RoPE, score layers,</text><text x="429" y="439.5" class="sub">fit top-k ridge maps</text></g>
+    <g class="ink"><rect class="node" x="645" y="232" width="146" height="68" rx="14"/><circle class="well" cx="676" cy="266" r="20"/><use xlink:href="#i-doc" transform="translate(662.8,252.8) scale(.55)"/><text x="739" y="272" class="main">prompt</text></g>
+    <g class="green"><rect class="node" x="624" y="388" width="188" height="68" rx="14"/><circle class="well" cx="655" cy="422" r="20"/><use xlink:href="#i-db" transform="translate(641.8,408.8) scale(.55)"/><text x="739" y="428" class="main">source cache</text></g>
+    <g class="blue"><rect class="node" x="601" y="549" width="234" height="76" rx="14"/><circle class="well" cx="632" cy="587" r="20"/><use xlink:href="#i-stack" transform="translate(618.8,573.8) scale(.55)"/><text x="739" y="581.5" class="main">apply linear maps,</text><text x="739" y="604.5" class="sub">re-apply RoPE</text></g>
+    <g class="green"><rect class="node" x="597" y="672" width="250" height="68" rx="14"/><circle class="well" cx="628" cy="706" r="20"/><use xlink:href="#i-db" transform="translate(614.8,692.8) scale(.55)"/><text x="743" y="712" class="main">target-format cache</text></g>
+    <g class="ink"><rect class="node" x="619" y="787" width="206" height="76" rx="14"/><circle class="well" cx="650" cy="825" r="20"/><use xlink:href="#i-check" transform="translate(636.8,811.8) scale(.55)"/><text x="743" y="819.5" class="main">target decodes</text><text x="743" y="842.5" class="sub">without prefill</text></g>
+    <g class="gray"><rect class="pill" x="306.93" y="326.99" width="74" height="30" rx="10"/><text x="343.93" y="347.59" class="badge">caches</text></g>
+    <g class="gray"><rect class="pill" x="423.14" y="326.99" width="74" height="30" rx="10"/><text x="460.14" y="347.59" class="badge">caches</text></g>
+    <g class="violet"><rect class="pill" x="542" y="492" width="166" height="30" rx="10"/><text x="625" y="512.6" class="badge">CacheTransferMap</text></g>
+  </g>
+</svg>
