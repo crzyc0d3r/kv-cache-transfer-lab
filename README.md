@@ -1,4 +1,4 @@
-# kv-cache-transfer-lab
+# Transferring KV caches between models
 
 A NumPy lab that reproduces, at toy scale, the core idea of **training-free,
 closed-form KV-cache transfer between different LLMs** (NVIDIA,
@@ -35,29 +35,14 @@ FLOPs ratio of transfer vs re-prefill.
 
 | File | Responsibility |
 | --- | --- |
-| `toy_transformer.py` | Minimal causal multi-head-attention model in NumPy: RoPE, prefill that returns an explicit per-layer KV cache, single-token decode over an injected cache, prefill-FLOPs estimate, and a Markov-chain corpus generator. |
-| `mapper.py` | The transfer method: ridge probes to score source layers per target layer, top-k selection, per-(target-layer, head) ridge maps for K (RoPE-stripped) and V, `transform()` to convert a cache, plus the naive `copy_baseline`. |
-| `evaluate.py` | Metrics: per-tensor R² against the target's true cache, and decode-time top-1 agreement / KL between decoding over the true vs transferred cache. |
-| `run_lab.py` | Orchestrates everything: builds a 4-layer source and 6-layer target with different widths but matching heads/head_dim, fits the map, prints the comparison table and FLOPs ratio, and asserts the map beats the copy baseline. |
+| [`toy_transformer.py`](toy_transformer.py) | Minimal causal multi-head-attention model in NumPy: RoPE, prefill that returns an explicit per-layer KV cache, single-token decode over an injected cache, prefill-FLOPs estimate, and a Markov-chain corpus generator. |
+| [`mapper.py`](mapper.py) | The transfer method: ridge probes to score source layers per target layer, top-k selection, per-(target-layer, head) ridge maps for K (RoPE-stripped) and V, `transform()` to convert a cache, plus the naive `copy_baseline`. |
+| [`evaluate.py`](evaluate.py) | Metrics: per-tensor R² against the target's true cache, and decode-time top-1 agreement / KL between decoding over the true vs transferred cache. |
+| [`run_lab.py`](run_lab.py) | Orchestrates everything: builds a 4-layer source and 6-layer target with different widths but matching heads/head_dim, fits the map, prints the comparison table and FLOPs ratio, and asserts the map beats the copy baseline. |
 
 ## How the pieces fit
 
-```mermaid
-flowchart LR
-    subgraph fit [Fit once, offline]
-        C[Markov corpus] --> S[source model prefill]
-        C --> T[target model prefill]
-        S -->|caches| M[strip RoPE, score layers,<br/>fit top-k ridge maps]
-        T -->|caches| M
-    end
-    subgraph serve [Per request]
-        P[prompt] --> SC[source cache]
-        SC --> X[apply linear maps,<br/>re-apply RoPE]
-        X --> TC[target-format cache]
-        TC --> D[target decodes<br/>without prefill]
-    end
-    M -.->|CacheTransferMap| X
-```
+![Transferring KV caches between models · Architecture and data flow](docs/architecture.svg)
 
 ## Run it
 
